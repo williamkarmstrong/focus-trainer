@@ -60,7 +60,7 @@ class AttysSource:
             raise RuntimeError("No Attys found. Is it on, and attys-scope closed?")
 
         print("Connected to Attys Board.")
-        self._attys = self._scan.getNAttysDevicesComm(0)
+        self._attys = self._scan.getAttysComm(0)
         self._attys.setAdc_samplingrate_index(pyattyscomm.AttysComm.ADC_RATE_250HZ)
 
         samples = self.samples = queue.Queue()
