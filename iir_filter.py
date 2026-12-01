@@ -1,11 +1,14 @@
 class IIR1:
-    """Direct Form I biquad. Assumes a0 = 1 (normalised, as in SOS from butter/bessel)."""
-    def __init__(self, a1, a2, b0, b1, b2):
-        self.a1 = a1
-        self.a2 = a2
+    """
+    Direct Form I biquad. 
+    Assumes a0 = 1 (normalised, as in SOS from butter/bessel).
+    """
+    def __init__(self, b0, b1, b2, a1, a2):
         self.b0 = b0
         self.b1 = b1
         self.b2 = b2
+        self.a1 = a1
+        self.a2 = a2
         self.x1 = 0
         self.x2 = 0
         self.y1 = 0
@@ -25,41 +28,40 @@ class IIR1:
 
         return out
 
-
 class IIR2:
-    """Direct Form II biquad. Assumes a0 = 1 (normalised, as in SOS from butter/bessel)."""
-    def __init__(self, a1, a2, b0, b1, b2):
-        self.a1 = a1
-        self.a2 = a2
+    """
+    Direct Form II biquad. 
+    Assumes a0 = 1 (normalised, as in SOS from butter/bessel).
+    """
+    def __init__(self, b0, b1, b2, a1, a2):
         self.b0 = b0
         self.b1 = b1
         self.b2 = b2
+        self.a1 = a1
+        self.a2 = a2
         self.w1 = 0
         self.w2 = 0
 
     def filter(self, value):
-        input_acc = value
-        input_acc = input_acc - (self.a1 * self.w1)
-        input_acc = input_acc - (self.a2 * self.w2)
+        in_acc = value
+        in_acc = in_acc - (self.a1 * self.w1)
+        in_acc = in_acc - (self.a2 * self.w2)
 
-        output_acc = input_acc * self.b0
-        output_acc = output_acc + (self.b1 * self.w1)
-        output_acc = output_acc + (self.b2 * self.w2)
+        out_acc = in_acc * self.b0
+        out_acc = out_acc + (self.b1 * self.w1)
+        out_acc = out_acc + (self.b2 * self.w2)
 
         self.w2 = self.w1
-        self.w1 = input_acc
+        self.w1 = in_acc
 
-        return output_acc
+        return out_acc
         
 class IIRChain:
     def __init__(self, sos):
-        self.sections = [IIR2(coeffs) for coeffs in sos]
+        # SOS Row: [b0, b1, b2, a0, a1, a2]
+        self.sections = [IIR2(row[0], row[1], row[2], row[4], row[5]) for row in sos]
 
-    def filter(self, iir):
-
-        # get input coeffs 
-        # create iir filter
-        # run filter
-        # put output into next and return
-
-
+    def filter(self, sample):
+        for biquad in self.sections:
+            sample = biquad.filter(sample)
+        return sample
