@@ -1,0 +1,72 @@
+import queue
+import signal
+import sys
+import time
+from collections import deque
+
+import numpy as np
+import pyqtgraph as pg
+from pyqtgraph.Qt import QtCore
+
+from acquisition import FS, AttysSource, ReplaySource
+
+WINDOW_SECONDS = 5
+
+
+def main():
+    source = ReplaySource(sys.argv[1]) if len(sys.argv) > 1 else AttysSource()
+
+    app = pg.mkQApp("Focus Trainer")
+    window = pg.GraphicsLayoutWidget(title="Focus Trainer")
+    window.resize(1000, 600)
+
+    buffers = [deque(maxlen=WINDOW_SECONDS * FS) for _ in range(2)]
+    curves = []
+    for row, name in enumerate(("ch1", "ch2")):
+        plot = window.addPlot(row=row, col=0)
+        plot.setLabel("left", f"{name} (mV)")
+        plot.setLabel("bottom", "Time (s)")
+        plot.getAxis("left").enableAutoSIPrefix(False)
+        plot.setXRange(-WINDOW_SECONDS, 0)
+        plot.showGrid(x=True, y=True, alpha=0.3)
+        curves.append(plot.plot())
+
+    last_t = 0.0
+    last_arrival = time.monotonic()
+
+    def update():
+        nonlocal last_t, last_arrival
+        received = False
+        while True:
+            try:
+                last_t, ch1, ch2 = source.samples.get_nowait()
+            except queue.Empty:
+                break
+            buffers[0].append(ch1 * 1000)
+            buffers[1].append(ch2 * 1000)
+            received = True
+        if received:
+            last_arrival = time.monotonic()
+            x = np.arange(1 - len(buffers[0]), 1) / FS
+            for curve, buffer in zip(curves, buffers):
+                curve.setData(x, np.array(buffer))
+
+        silent = time.monotonic() - last_arrival
+        status = f"no data for {silent:.0f} s" if silent > 1 else "receiving"
+        window.setWindowTitle(f"Focus Trainer: t={last_t:.0f} s, {status}")
+
+    timer = QtCore.QTimer()
+    timer.timeout.connect(update)
+    signal.signal(signal.SIGINT, lambda *_: app.quit())
+
+    source.start()
+    timer.start(30)
+    window.show()
+    try:
+        app.exec()
+    finally:
+        source.stop()
+
+
+if __name__ == "__main__":
+    main()
