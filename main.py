@@ -2,56 +2,56 @@ import os
 import numpy as np
 import matplotlib.pyplot as plt
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.abspath(__file__))
 PLOTS = os.path.join(ROOT, "plots")
 SIGNAL = os.path.join(ROOT, "signal")
-TEST1 = os.path.join(SIGNAL, "emg_5.tsv")
-TEST2 = os.path.join(SIGNAL, "ecg_5.tsv")
-ECG_COLUMN = 7
+RECORDINGS = ["eog1", "eog2"]
+EOG_COLUMN = 7  # attys-scope: ADC channel 1, in volts
 FS = 250
 
 SAVE = True
 
-def load_signal(file):
-    data = np.loadtxt(file)
-    time = data[:, 0]
-    ecg = data[:, ECG_COLUMN]
-    return time, ecg
+def load_signal(name):
+    data = np.loadtxt(os.path.join(SIGNAL, name + ".tsv"))
+    gaps = np.flatnonzero(np.diff(data[:, 0]) > 1.5 / FS)
+    for i in gaps:
+        print(f"{name}: timestamp gap of {data[i + 1, 0] - data[i, 0]:.2f}s at t = {data[i, 0]:.2f}s")
+    eog = data[:, EOG_COLUMN] * 1e6  # V -> µV
+    return np.arange(len(eog)) / FS, eog
 
-def time_to_freq(ecg):
-    n = len(ecg)
-    spectrum = np.fft.fft(ecg)
-    bins = np.arange(1, n // 2 + 1)
-    freqs = bins * FS / n
-    amp = 2 * np.abs(spectrum[bins]) / n
-    return freqs, 20 * np.log10(amp)
+def spectrum(x):
+    amp = 2 * np.abs(np.fft.rfft(x - x.mean())) / len(x)
+    return np.fft.rfftfreq(len(x), 1 / FS), amp
 
-def plot(time, sig, filename):
-    fig, (time_ax, spec_ax) = plt.subplots(2, 1, figsize=(6.3, 4))
+def plot_time(t, x, name):
+    fig, ax = plt.subplots(figsize=(6.3, 2.5))
+    ax.plot(t, x - x.mean(), linewidth=0.5)
+    ax.set_xlabel("Time (s)")
+    ax.set_ylabel("Amplitude (µV)")
+    ax.set_xlim(t[0], t[-1])
+    ax.grid(alpha=0.3)
+    save_svg(fig, name + "_time")
 
-    time_ax.plot(time, (sig - sig.mean()) * 1000, linewidth=0.5)
-    time_ax.set_xlabel("Time (s)")
-    time_ax.set_ylabel("Amplitude (mV)")
-    time_ax.set_xlim(time[0], time[-1])
-    time_ax.grid(alpha=0.3)
-
-    spec_ax.plot(*time_to_freq(sig), linewidth=0.5)
-    spec_ax.set_xlabel("Frequency (Hz)")
-    spec_ax.set_ylabel("Amplitude (dBV)")
-    spec_ax.set_xlim(0, FS / 2)
-    spec_ax.grid(alpha=0.3)
-
-    fig.tight_layout()
-    save_svg(fig, filename)
+def plot_spectrum(x, name):
+    f, amp = spectrum(x)
+    fig, (full_ax, zoom_ax) = plt.subplots(2, 1, figsize=(6.3, 4))
+    for ax, fmax in ((full_ax, FS / 2), (zoom_ax, 20)):
+        ax.plot(f, amp, linewidth=0.5)
+        ax.set_xlim(0, fmax)
+        ax.set_xlabel("Frequency (Hz)")
+        ax.set_ylabel("Amplitude (µV)")
+        ax.grid(alpha=0.3)
+    save_svg(fig, name + "_spectrum")
 
 def save_svg(fig, filename):
+    fig.tight_layout()
     if SAVE:
         os.makedirs(PLOTS, exist_ok=True)
         fig.savefig(os.path.join(PLOTS, filename + ".svg"))
 
 if __name__ == "__main__":
-    t1, x1 = load_signal(TEST1)
-    t2, x2 = load_signal(TEST2)
-    plot(t1, x1, "plot_1")
-    plot(t2, x2, "plot_2")
+    for name in RECORDINGS:
+        t, x = load_signal(name)
+        plot_time(t, x, name)
+        plot_spectrum(x, name)
     plt.show()
