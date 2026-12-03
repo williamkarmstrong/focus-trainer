@@ -1,7 +1,7 @@
 import pytest
 import numpy as np
 from scipy.signal import sosfilt, sosfreqz
-from focus.iir.iir import IIR1, IIR2, OptimisedIIR2, NP_IIR2, IIRChain
+from focus.iir.iir import IIR1, IIR2, OptimisedIIR2, IIRChain
 from focus.iir.design import LOWPASS, HIGHPASS
 
 FS = 250

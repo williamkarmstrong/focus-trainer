@@ -83,7 +83,7 @@ class OptimisedIIR2:
         return out_acc
         
 class IIRChain:
-    def __init__(self, sos, cls=IIR2):
+    def __init__(self, sos, cls=OptimisedIIR2):
         # SOS Row: [b0, b1, b2, a0, a1, a2]
         self.sections = [cls(row[0], row[1], row[2], row[4], row[5]) for row in sos]
 

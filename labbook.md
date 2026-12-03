@@ -60,9 +60,9 @@ SOS coefficients:
 ## Part 2: IIR Class, Unit Tests, Benchmarks
 
 ### Class design decisions
-- Biquad form used in the chain (DF-I / DF-II) and why: DF-II (`IIR2`). Two state variables (`w1`, `w2`) instead of four, so less work per sample. Same output as DF-I: max |IIR1 − IIR2| = 5.6e-17 over 100 samples (one unit in the last digit). DF-II's middle node `w` can get large (poles before zeros), but that only overflows in fixed point; float64 goes to ~1e308.
+- Biquad form used in the chain (DF-I / DF-II) and why: DF-II (`IIR2`; the chain now defaults to `OptimisedIIR2`, the same DF-II maths made 2.3× faster, see Experiment 7). Two state variables (`w1`, `w2`) instead of four, so less work per sample. Same output as DF-I: max |IIR1 − IIR2| = 5.6e-17 over 100 samples (one unit in the last digit). DF-II's middle node `w` can get large (poles before zeros), but that only overflows in fixed point; float64 goes to ~1e308.
 - Constructor order `(b0, b1, b2, a1, a2)`, a0 = 1 assumed because: `butter`/`bessel` always return SOS rows with a0 = 1. a0 divides every coefficient, so ignoring a0 ≠ 1 moves the poles, not just the gain: HP section 1 written with a0 = 2 puts a pole at |z| = 3.41. Guard needed before the hand-designed notch goes in.
-- Tests: `tests/test_iir.py`, run with `env/bin/python -m pytest` from the project folder. 19 passed.
+- Tests: `tests/test_iir.py`, run with `env/bin/python -m pytest` from the project folder. 18 passed.
 
 ### Test 1: Hand-worked impulse response
 Test biquad: b0, b1, b2 = 0.2, 0.3, 0.1; a1, a2 = -1.2, 0.5
@@ -156,7 +156,9 @@ Code: `focus/analysis/sos_vs_tf.py` (run `env/bin/python -m focus.analysis.sos_v
 - Figure: `plots/sos_vs_tf.svg`, |h(n)| on a log axis over 20 s: SOS decays as designed, tf with float32 coefficients grows to ~1e18.
 
 ### Experiment 7: Benchmark
-Python version: ; CPU: ; runs × samples:
+Python version: 3.14.7; CPU: Apple Silicon (arm); runs × samples: 20 × 10⁵, through the full chain (highpass + lowpass, 4 biquads), one sample at a time. Script: `env/bin/python -m focus.analysis.benchmark`
+
+Raw readings (each run benchmarked all three classes; summarised in the table below):
 
 1. Float Optimisation
 DF-I: 1428 ± 52 ns/sample
@@ -191,13 +193,20 @@ DF-II optimised: 610 ± 22 ns/sample
 ## Part 3: Timing Check + Pipeline Optimisation
 
 ### Experiment 8: Callback timing
+Run: `r_plot` (GUI running) replaying `signal/eog1.tsv`, 2395 samples = 9.6 s, every sample processed. Time measured inside `Pipeline.handle_sample` with `perf_counter`. Analysis: `env/bin/python -m focus.analysis.timing`. Figure: `plots/timing_histogram.svg` (log–log histogram, budget line at 4000 µs).
+
 | Metric | Value | % of 4000µs budget |
 |---|---|---|
-| Mean (µs) | | |
-| 99th percentile (µs) | | |
-| Max (µs) | | |
+| Mean (µs) | 3.00 | 0.075 % |
+| 99th percentile (µs) | 15.34 | 0.383 % |
+| Max (µs) | 35.33 | 0.883 % |
 
-- Measured fs: Hz ± Hz
+- Max varies between runs: an earlier run on the same file, with the computer busy, gave mean 4.86, 99th percentile 21.6, max 1634 µs (41 % of budget). The max reflects OS scheduling / garbage collection / the replay thread, not our code, so the 99th percentile is the measure of our code and the max is the worst case seen. No sample exceeded the budget in either run.
+- In the app, the mean (3.0 µs) is ~5× the isolated benchmark (0.61 µs, Experiment 7): the GUI and replay thread share the CPU and caches.
+- Recording timestamps can't measure fs: attys-scope writes sample number ÷ 250, so every step is exactly 0.004 s. fs must be measured live in the program (`stream.py`).
+- `eog2.tsv`: 25.6 s timestamp jump within 3199 samples. Paused recording or dropout? Check.
+- Measured fs, replay (`stream.py signal/eog1.tsv`): 250.0 ± 0.1 Hz (n = 9 one-second windows), backlog 0 throughout. This shows the replay pacing and that the pipeline keeps up, not the hardware rate.
+- Measured fs, live Attys (~60 s): Hz ± Hz (n = )
 - Stress test (`--slow`): delay injected, warning fired? Screenshot:
 
 ### Pipeline optimisation

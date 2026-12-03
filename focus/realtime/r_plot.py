@@ -2,6 +2,7 @@ import queue
 import signal
 import sys
 import time
+import os
 from collections import deque
 import numpy as np
 import pyqtgraph as pg
@@ -10,6 +11,7 @@ from focus.realtime.acquisition import FS, AttysSource, ReplaySource
 from focus.realtime.pipeline import Pipeline
 
 WINDOW_SECONDS = 5
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 def main():
     pipeline = Pipeline()
@@ -65,7 +67,7 @@ def main():
         app.exec()
     finally:
         source.stop()
-
+        np.save(os.path.join(ROOT, "plots", "durations.npy"), pipeline.durations)
 
 if __name__ == "__main__":
     main()
