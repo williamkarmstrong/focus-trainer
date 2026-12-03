@@ -4,3 +4,4 @@ pyattyscomm==2.1.1
 pyqtgraph
 PyQt6
 scipy
+pytest
