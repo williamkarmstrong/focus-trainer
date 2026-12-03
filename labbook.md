@@ -236,6 +236,75 @@ The filter coefficients never see Hz, only the cutoff as a fraction of fs. The l
 - Command:
 - Tested on a clean machine? Date:
 
+❯ python -m focus.realtime.stream
+Searching for the Attys...
+Connected to Attys Board.
+No samples in the last second
+t=   0.89 s  ch1= -80.890 mV  ch2=   0.539 mV  rate=222.3 Hz  backlog=1
+t=   1.91 s  ch1= -80.853 mV  ch2=   0.601 mV  rate=255.5 Hz  backlog=1
+t=   2.90 s  ch1= -80.856 mV  ch2=   0.766 mV  rate=241.9 Hz  backlog=3
+t=   3.94 s  ch1= -80.730 mV  ch2=  -0.985 mV  rate=251.5 Hz  backlog=1
+t=   4.94 s  ch1= -80.511 mV  ch2=   3.863 mV  rate=249.2 Hz  backlog=1
+t=   5.95 s  ch1= -81.173 mV  ch2=  -3.207 mV  rate=251.0 Hz  backlog=0
+t=   6.95 s  ch1= -81.026 mV  ch2=  -3.237 mV  rate=249.2 Hz  backlog=1
+t=   7.97 s  ch1= -80.547 mV  ch2=   1.641 mV  rate=249.3 Hz  backlog=1
+t=   8.97 s  ch1= -80.766 mV  ch2=  -1.377 mV  rate=249.0 Hz  backlog=1
+t=   9.98 s  ch1= -80.806 mV  ch2=   2.449 mV  rate=251.3 Hz  backlog=1
+t=  10.99 s  ch1= -80.576 mV  ch2=   4.906 mV  rate=248.8 Hz  backlog=1
+t=  12.00 s  ch1= -81.093 mV  ch2=  -3.656 mV  rate=248.9 Hz  backlog=1
+t=  13.03 s  ch1= -80.855 mV  ch2=   1.594 mV  rate=250.3 Hz  backlog=3
+t=  14.04 s  ch1= -81.155 mV  ch2=  -3.641 mV  rate=249.2 Hz  backlog=1
+t=  15.06 s  ch1= -81.055 mV  ch2=  -3.460 mV  rate=250.5 Hz  backlog=0
+t=  16.05 s  ch1= -81.242 mV  ch2=  -2.768 mV  rate=248.8 Hz  backlog=1
+t=  17.03 s  ch1= -81.151 mV  ch2=  -3.273 mV  rate=244.0 Hz  backlog=3
+t=  18.06 s  ch1= -80.650 mV  ch2=  -0.875 mV  rate=250.7 Hz  backlog=1
+t=  19.07 s  ch1= -80.864 mV  ch2=  -2.663 mV  rate=253.7 Hz  backlog=1
+t=  20.09 s  ch1= -81.049 mV  ch2=  -2.892 mV  rate=253.5 Hz  backlog=1
+t=  21.05 s  ch1= -80.655 mV  ch2=  -0.900 mV  rate=240.3 Hz  backlog=1
+t=  22.10 s  ch1= -80.681 mV  ch2=   1.833 mV  rate=254.8 Hz  backlog=2
+t=  23.11 s  ch1= -80.926 mV  ch2=  -2.687 mV  rate=251.8 Hz  backlog=1
+t=  24.11 s  ch1= -80.712 mV  ch2=  -1.946 mV  rate=249.9 Hz  backlog=1
+t=  25.11 s  ch1= -80.734 mV  ch2=   0.806 mV  rate=250.3 Hz  backlog=2
+t=  26.12 s  ch1= -80.697 mV  ch2=  -0.156 mV  rate=245.6 Hz  backlog=0
+t=  27.14 s  ch1= -80.614 mV  ch2=  -0.070 mV  rate=249.1 Hz  backlog=1
+t=  28.16 s  ch1= -80.621 mV  ch2=  -0.204 mV  rate=253.6 Hz  backlog=1
+t=  29.15 s  ch1= -80.624 mV  ch2=   0.258 mV  rate=245.6 Hz  backlog=1
+t=  30.16 s  ch1= -80.671 mV  ch2=  -0.150 mV  rate=250.8 Hz  backlog=1
+t=  31.17 s  ch1= -80.828 mV  ch2=  -0.222 mV  rate=248.8 Hz  backlog=1
+t=  32.16 s  ch1= -80.735 mV  ch2=   1.638 mV  rate=246.9 Hz  backlog=1
+t=  33.19 s  ch1= -80.708 mV  ch2=   0.538 mV  rate=252.5 Hz  backlog=1
+t=  34.18 s  ch1= -80.651 mV  ch2=  -0.036 mV  rate=248.0 Hz  backlog=2
+t=  35.15 s  ch1= -80.155 mV  ch2=   0.387 mV  rate=240.5 Hz  backlog=6
+t=  36.19 s  ch1= -80.693 mV  ch2=   0.194 mV  rate=259.8 Hz  backlog=1
+t=  37.18 s  ch1= -80.642 mV  ch2=  -0.556 mV  rate=247.7 Hz  backlog=0
+t=  38.19 s  ch1= -80.609 mV  ch2=  -0.862 mV  rate=246.6 Hz  backlog=2
+t=  39.21 s  ch1= -80.678 mV  ch2=   0.147 mV  rate=255.7 Hz  backlog=1
+t=  40.23 s  ch1= -80.605 mV  ch2=  -0.821 mV  rate=249.2 Hz  backlog=2
+t=  41.24 s  ch1= -80.594 mV  ch2=   2.475 mV  rate=248.3 Hz  backlog=2
+t=  42.24 s  ch1= -80.568 mV  ch2=  -0.441 mV  rate=249.8 Hz  backlog=1
+t=  43.26 s  ch1= -80.620 mV  ch2=  -1.725 mV  rate=250.0 Hz  backlog=1
+t=  44.25 s  ch1= -80.614 mV  ch2=  -0.287 mV  rate=247.0 Hz  backlog=2
+t=  45.26 s  ch1= -80.164 mV  ch2=  -0.372 mV  rate=250.8 Hz  backlog=1
+t=  46.26 s  ch1= -80.564 mV  ch2=  -0.730 mV  rate=249.2 Hz  backlog=1
+t=  47.28 s  ch1= -80.594 mV  ch2=  -0.689 mV  rate=250.7 Hz  backlog=1
+t=  48.27 s  ch1= -80.573 mV  ch2=  -0.455 mV  rate=248.2 Hz  backlog=2
+t=  49.30 s  ch1= -80.521 mV  ch2=   0.211 mV  rate=250.6 Hz  backlog=0
+t=  50.29 s  ch1= -80.602 mV  ch2=  -0.193 mV  rate=243.8 Hz  backlog=3
+t=  51.32 s  ch1= -80.559 mV  ch2=   0.323 mV  rate=256.0 Hz  backlog=1
+t=  52.34 s  ch1= -80.563 mV  ch2=   0.110 mV  rate=253.5 Hz  backlog=1
+t=  53.32 s  ch1= -80.565 mV  ch2=  -0.130 mV  rate=245.3 Hz  backlog=1
+t=  54.33 s  ch1= -80.536 mV  ch2=  -0.082 mV  rate=249.5 Hz  backlog=1
+t=  55.34 s  ch1= -80.555 mV  ch2=   0.110 mV  rate=246.9 Hz  backlog=3
+t=  56.36 s  ch1= -80.560 mV  ch2=  -0.417 mV  rate=255.8 Hz  backlog=1
+t=  57.34 s  ch1= -80.539 mV  ch2=   1.856 mV  rate=242.5 Hz  backlog=1
+t=  58.36 s  ch1= -80.569 mV  ch2=  -0.351 mV  rate=252.2 Hz  backlog=1
+t=  59.37 s  ch1= -80.526 mV  ch2=   0.154 mV  rate=246.6 Hz  backlog=3
+t=  60.40 s  ch1= -80.543 mV  ch2=  -0.468 mV  rate=253.0 Hz  backlog=1
+t=  61.41 s  ch1= -80.446 mV  ch2=   0.308 mV  rate=251.7 Hz  backlog=1
+^CMeasured fs: 245.1 ± 31.8 Hz (n = 62 one-second windows)
+
+
+
 ---
 
 ## Part 4: Results, Demo, Critical Analysis
