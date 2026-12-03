@@ -233,7 +233,7 @@ The filter coefficients never see Hz, only the cutoff as a fraction of fs. The l
 - Writing Rules say no screenshots in the report: give the `--slow` result as a short terminal excerpt or a small table, not `plots/stress_test_slow.png`.
 
 ### Replay mode
-- Command:
+- Command: `env/bin/python -m focus.realtime.r_plot signal/attys-test.tsv` (GUI) or `env/bin/python -m focus.realtime.stream signal/attys-test.tsv` (terminal). A file argument replays it at 250 Hz through the same `handle_sample` as live; no argument connects to the Attys. Add `--slow` for the stress test.
 - Tested on a clean machine? Date:
 
 ❯ python -m focus.realtime.stream
