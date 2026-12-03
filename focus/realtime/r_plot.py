@@ -14,8 +14,9 @@ WINDOW_SECONDS = 5
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 def main():
-    pipeline = Pipeline()
-    source = ReplaySource(sys.argv[1]) if len(sys.argv) > 1 else AttysSource()
+    files = [arg for arg in sys.argv[1:] if arg != "--slow"]
+    pipeline = Pipeline(slow="--slow" in sys.argv)
+    source = ReplaySource(files[0]) if files else AttysSource()
 
     app = pg.mkQApp("Focus Trainer")
     window = pg.GraphicsLayoutWidget(title="Focus Trainer")
@@ -67,7 +68,8 @@ def main():
         app.exec()
     finally:
         source.stop()
-        np.save(os.path.join(ROOT, "plots", "durations.npy"), pipeline.durations)
+        name = "durations_slow.npy" if pipeline.slow else "durations.npy"  # a stress test never overwrites the real timing
+        np.save(os.path.join(ROOT, "plots", name), pipeline.durations)
 
 if __name__ == "__main__":
     main()

@@ -6,8 +6,9 @@ from focus.realtime.acquisition import AttysSource, ReplaySource
 from focus.realtime.pipeline import Pipeline
 
 def main():
-    pipeline = Pipeline()
-    source = ReplaySource(sys.argv[1]) if len(sys.argv) > 1 else AttysSource()
+    files = [arg for arg in sys.argv[1:] if arg != "--slow"]
+    pipeline = Pipeline(slow="--slow" in sys.argv)
+    source = ReplaySource(files[0]) if files else AttysSource()
     source.start()
 
     count = 0

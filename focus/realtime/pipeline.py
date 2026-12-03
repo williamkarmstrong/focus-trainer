@@ -1,12 +1,14 @@
 from focus.iir.iir import IIRChain
 from focus.iir.design import FS, LOWPASS, HIGHPASS
 import numpy as np
-from time import perf_counter
+from time import perf_counter, sleep
 
 RATE_LIMIT = 5  # s between warnings
+SLOW_DELAY = 0.005  # s, --slow stress test: longer than the 4 ms budget
 
 class Pipeline:
-    def __init__(self):
+    def __init__(self, slow=False):
+        self.slow = slow
         self.chain = IIRChain(np.vstack([LOWPASS, HIGHPASS]))
         self.filtered = 0
         self.last_warning = float("-inf")  # first slow sample always warns
@@ -16,6 +18,8 @@ class Pipeline:
         start = perf_counter()
         eog_uv = ch1 * 1e6
         self.filtered = self.chain.filter(eog_uv)
+        if self.slow:
+            sleep(SLOW_DELAY)  # inside the timed part, so the check sees it
         end = perf_counter()
         diff = end - start
         self.durations.append(diff)
