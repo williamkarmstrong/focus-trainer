@@ -18,14 +18,17 @@ def main():
     try:
         while source.running or not source.samples.empty():
             try:
-                latest = source.samples.get(timeout=0.1)
+                sample = source.samples.get(timeout=0.1)
+                if latest is None:
+                    last_report = time.monotonic()  # windows start when data starts, not at connect
+                latest = sample
                 pipeline.handle_sample(*latest)
                 count += 1
             except queue.Empty:
                 pass
 
             now = time.monotonic()
-            if now - last_report >= 1.0:
+            if latest is not None and now - last_report >= 1.0:
                 rate = count / (now - last_report)
                 rates.append(rate)  # a dropout second counts as 0 Hz, so it shows in the mean
                 if count == 0:
@@ -44,7 +47,7 @@ def main():
         source.stop()
         if rates:
             print(f"Measured fs: {np.mean(rates):.1f} ± {np.std(rates):.1f} Hz "
-                  f"(n = {len(rates)} one-second windows)")
+                  f"(n = {len(rates)} one-second windows, range {min(rates):.1f}–{max(rates):.1f} Hz)")
 
 
 if __name__ == "__main__":

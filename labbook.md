@@ -209,7 +209,7 @@ Run: `r_plot` (GUI running) replaying `signal/attys-test.tsv`, 75 897 samples = 
 - `eog2.tsv`: 25.6 s timestamp jump within 3199 samples. Paused recording or dropout? Check.
 - Measured fs, replay (`stream.py signal/eog1.tsv`): 250.0 ± 0.1 Hz (n = 9 one-second windows), backlog 0 throughout. This shows the replay pacing and that the pipeline keeps up, not the hardware rate.
 - Measured fs, replay (`stream.py signal/attys-test.tsv`): every one-second window 249.8–250.2 Hz over the first 36 s, backlog 0 throughout. Screenshot: `plots/replay_fs.png`. Full-run summary line: 250.0 ± 0.9 Hz (n = 302 one-second windows), i.e. the pipeline kept up for the whole 5 min (vs 163.5 ± 1.8 Hz with `--slow`).
-- Measured fs, live Attys (~60 s): Hz ± Hz (n = )
+- Measured fs, live Attys (`stream.py`, no file, Linux laptop, 62 s; raw output at the end of Part 3): summary line 245.1 ± 31.8 Hz (n = 62), but that includes start-up: window 1 = 0 Hz ("No samples in the last second" while the Attys starts streaming) and window 2 = 222.3 Hz (partial). Steady state (the 60 windows after those two): **249.6 ± 3.8 Hz (n = 60)**, range 240.3–259.8 Hz, no dropouts, backlog ≤ 6 samples (≤ 24 ms) and not growing. Mean is within 0.4 Hz of 250 (standard error 3.8/√60 = 0.5 Hz). The ± is 4× replay's 0.9 Hz because Bluetooth delivers samples in bursts, so a burst can land either side of a one-second boundary. Recalculated from the printed log (summary table under the raw output); confirm with a rerun of the fixed `stream.py`.
 - Stress test (`stream.py signal/attys-test.tsv --slow`, `sleep(0.005)` inside the timed part of `handle_sample`): warning fired every 5 s as designed, 5.09–6.32 ms per sample vs the 4.0 ms budget (macOS rounds the 5 ms sleep up). Processing rate dropped to 161–165 Hz, so the backlog grew by ~87 samples/s (250 − 163): 87 → 2688 samples in 20 s, i.e. the output was 10.8 s behind real time (2688 × 4 ms) and still falling behind. Screenshot: `plots/stress_test_slow.png`. Full run summary: processed rate 163.5 ± 1.8 Hz (n = 143 one-second windows), so after 143 s about (250 − 163.5) × 143 ≈ 12 400 samples were queued, ≈ 49 s behind real time. The small sd shows the slowdown is steady, not occasional spikes: a sustained overload that the queue can't absorb.
 
 ### Pipeline optimisation
@@ -302,6 +302,19 @@ t=  59.37 s  ch1= -80.526 mV  ch2=   0.154 mV  rate=246.6 Hz  backlog=3
 t=  60.40 s  ch1= -80.543 mV  ch2=  -0.468 mV  rate=253.0 Hz  backlog=1
 t=  61.41 s  ch1= -80.446 mV  ch2=   0.308 mV  rate=251.7 Hz  backlog=1
 ^CMeasured fs: 245.1 ± 31.8 Hz (n = 62 one-second windows)
+
+**Recalculated summary (from the `rate=` and `backlog=` lines of the log above, 3 Dec):**
+
+| | Value |
+|---|---|
+| Windows in the log | 62 = 1 start-up "No samples" (0 Hz) + 1 partial start-up (222.3 Hz) + 60 steady |
+| **Measured fs, steady state** | **249.6 ± 3.8 Hz (n = 60 one-second windows)** |
+| Range | 240.3–259.8 Hz |
+| Standard error of the mean | 3.8 / √60 = 0.5 Hz, so 250 Hz is within 1 SE |
+| Dropouts after start-up | 0 |
+| Max backlog | 6 samples (24 ms), not growing |
+
+- The printed 245.1 ± 31.8 Hz is wrong because the first window started at connect, before the Attys streamed. `stream.py` now starts the windows at the first sample (changed 3 Dec), so the next live run's summary line should match the steady-state figure directly. **To do: rerun 60 s live with the fixed `stream.py` and record its summary line here.**
 
 
 
