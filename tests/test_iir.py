@@ -1,11 +1,10 @@
 import pytest
 import numpy as np
-from scipy.signal import butter, sosfilt, sosfreqz
-from iir import IIR1, IIR2, IIRChain
+from scipy.signal import sosfilt, sosfreqz
+from focus.iir.iir import IIR1, IIR2, IIRChain
+from focus.iir.design import LOWPASS, HIGHPASS
 
 FS = 250
-LOWPASS = butter(4, 10, fs=FS, output="sos")
-HIGHPASS = butter(4, 0.1, "highpass", fs=FS, output="sos")
 NEG_CONTROL = [[0.2, 0.3, 0.1, 1, -1.2, 1.21]]
 
 

@@ -2,7 +2,7 @@ import os
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.signal import butter, lfilter
-from iir.iir import IIRChain
+from focus.iir.iir import IIRChain
 
 FS = 250
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

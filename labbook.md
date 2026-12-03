@@ -62,7 +62,7 @@ SOS coefficients:
 ### Class design decisions
 - Biquad form used in the chain (DF-I / DF-II) and why: DF-II (`IIR2`). Two state variables (`w1`, `w2`) instead of four, so less work per sample. Same output as DF-I: max |IIR1 − IIR2| = 5.6e-17 over 100 samples (one unit in the last digit). DF-II's middle node `w` can get large (poles before zeros), but that only overflows in fixed point; float64 goes to ~1e308.
 - Constructor order `(b0, b1, b2, a1, a2)`, a0 = 1 assumed because: `butter`/`bessel` always return SOS rows with a0 = 1. a0 divides every coefficient, so ignoring a0 ≠ 1 moves the poles, not just the gain: HP section 1 written with a0 = 2 puts a pole at |z| = 3.41. Guard needed before the hand-designed notch goes in.
-- Tests: `code/iir/test_iir.py`, run with `env/bin/python -m pytest` from `code/iir/`. 19 passed.
+- Tests: `tests/test_iir.py`, run with `env/bin/python -m pytest` from the project folder. 19 passed.
 
 ### Test 1: Hand-worked impulse response
 Test biquad: b0, b1, b2 = 0.2, 0.3, 0.1; a1, a2 = -1.2, 0.5
@@ -147,7 +147,7 @@ Impulse through section 0 alone (h0), section 1 alone (h1), and the chain (h), N
 - Tolerance `atol=1e-10` for both.
 
 ### Experiment 5: Why SOS
-Code: `code/analysis/sos_vs_tf.py` (run `../env/bin/python -m analysis.sos_vs_tf` from `code/`). Same 4th-order 0.1 Hz highpass stored as one transfer function (`b, a`) vs SOS; coefficients rounded to float32, arithmetic float64.
+Code: `focus/analysis/sos_vs_tf.py` (run `env/bin/python -m focus.analysis.sos_vs_tf` from the project folder). Same 4th-order 0.1 Hz highpass stored as one transfer function (`b, a`) vs SOS; coefficients rounded to float32, arithmetic float64.
 - Single tf `a` coefficients: [1, −3.9934325, 5.98031905, −3.98034057, 0.99345402], close to (1 − z⁻¹)⁴ = [1, −4, 6, −4, 1] because all four poles are ~0.001 from z = 1. A(1) = Σa = 7.97377306974 − 7.97377306970 = 3.98e-11 (product of the pole distances to z = 1): 11 digits cancel.
 - Max pole radius, tf vs SOS: float64 0.999038678 vs 0.999038675.
 - float32 vs float64: tf 1.009409193 (unstable) vs SOS 0.999038681 (unchanged). float32 step near 4–8 is ~5e-7, bigger than A(1); a 4-pole cluster moves by ~δ^(1/4). SOS radius = √a2 from one coefficient, no cancellation.

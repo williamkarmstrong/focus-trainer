@@ -6,8 +6,8 @@ from collections import deque
 import numpy as np
 import pyqtgraph as pg
 from pyqtgraph.Qt import QtCore
-from acquisition import FS, AttysSource, ReplaySource
-from pipeline import Pipeline
+from focus.realtime.acquisition import FS, AttysSource, ReplaySource
+from focus.realtime.pipeline import Pipeline
 
 WINDOW_SECONDS = 5
 
@@ -21,9 +21,9 @@ def main():
 
     buffers = [deque(maxlen=WINDOW_SECONDS * FS) for _ in range(2)]
     curves = []
-    for row, name in enumerate(("ch1", "ch2")):
+    for row, label in enumerate(("Raw EOG, ch1 (mV)", "Filtered EOG (µV)")):
         plot = window.addPlot(row=row, col=0)
-        plot.setLabel("left", f"{name} (mV)")
+        plot.setLabel("left", label)
         plot.setLabel("bottom", "Time (s)")
         plot.getAxis("left").enableAutoSIPrefix(False)
         plot.setXRange(-WINDOW_SECONDS, 0)

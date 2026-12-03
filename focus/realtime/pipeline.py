@@ -1,5 +1,5 @@
-from iir.iir import IIRChain
-from iir.design import LOWPASS, HIGHPASS
+from focus.iir.iir import IIRChain
+from focus.iir.design import LOWPASS, HIGHPASS
 import numpy as np
 
 class Pipeline:

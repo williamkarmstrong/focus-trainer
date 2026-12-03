@@ -1,8 +1,8 @@
 import queue
 import sys
 import time
-from acquisition import AttysSource, ReplaySource
-from pipeline import Pipeline
+from focus.realtime.acquisition import AttysSource, ReplaySource
+from focus.realtime.pipeline import Pipeline
 
 def main():
     pipeline = Pipeline()
