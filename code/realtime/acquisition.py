@@ -1,22 +1,18 @@
-"""Sample sources: the live Attys board, or a recorded .tsv file.
-
+"""
+Sample sources: the live Attys board, or a recorded .tsv file.
 Both put (time_s, ch1_volts, ch2_volts) tuples on the `samples` queue.
 """
 import queue
 import threading
 import time
-
 import numpy as np
 
 FS = 250
 
-
 class ReplaySource:
-
     """
     ReplaySource: Used to parse the .tsv files sampled by the ATTYS board.
     """
-
     def __init__(self, path):
         data = np.loadtxt(path)
         self._rows = data[:, [0, 7, 8]].tolist()
@@ -42,7 +38,6 @@ class ReplaySource:
             if self._stopping.wait(max(0.0, due - time.monotonic())):
                 return
             self.samples.put(tuple(row))
-
 
 class AttysSource:
     """

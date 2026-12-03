@@ -8,9 +8,11 @@ LOWPASS = butter(4, 10, fs=FS, output="sos")
 HIGHPASS = butter(4, 0.1, "highpass", fs=FS, output="sos")
 NEG_CONTROL = [[0.2, 0.3, 0.1, 1, -1.2, 1.21]]
 
+
 def run(f, x):
     """Feeds samples one at a time like the realtime callback."""
     return [f(x_n) for x_n in x]
+
 
 def decays(sos, N):
     """Helper function to return true or false if the impulse decays (false for NaN)."""
@@ -20,10 +22,12 @@ def decays(sos, N):
     late = np.abs(out[N//2:]).max()   # peak in second half
     return late < 0.01 * early        # if second peak is lower then impulse is decaying
 
+
 def impulse_response(sos, N):
     x = np.zeros(N)
     x[0] = 1
     return run(IIRChain(sos).filter, x)
+
 
 @pytest.mark.parametrize("cls", [IIR1, IIR2])
 def test_impulse_matches_hand_worked(cls):
@@ -35,11 +39,13 @@ def test_impulse_matches_hand_worked(cls):
         rtol=1e-12                            # y(n) tolerance
         )
 
+
 @pytest.mark.parametrize("sos", [LOWPASS, HIGHPASS])
 def test_impulse_stable(sos):
     """Check every biquad's poles are inside the unit circle."""
     for row in sos:
         assert np.abs(np.roots(row[3:])).max() < 1 # the max radius of every biquad's pole should be < 1
+
 
 def test_unstable_impulse_radius():
     """Negative control to check unstable poles radius is larger than 1."""
@@ -50,9 +56,11 @@ def test_chain_impulse_decays(sos):
     """Test the impulse response is stable for a chain and therefore decays over time."""
     assert decays(sos, 30_000)
 
+
 def test_chain_impulse_doesnt_decay():
     """Negative control to ensure an unstable sos doesn't decay"""
     assert not decays(NEG_CONTROL, 2000)
+
 
 @pytest.mark.parametrize("sos, dc_gain", [(LOWPASS, 1), (HIGHPASS, 0)])
 def test_response_settles_DC(sos, dc_gain):
@@ -62,6 +70,7 @@ def test_response_settles_DC(sos, dc_gain):
     out = run(IIRChain(sos).filter, step)
     worst_error = np.abs(np.array(out[3*N//4:]) - dc_gain).max()
     assert worst_error < 1e-9 # some tolerance level tested from last quarter samples
+
 
 @pytest.mark.parametrize("sos", [LOWPASS, HIGHPASS])
 def test_chain_matches_sosfilt(sos):
@@ -73,6 +82,7 @@ def test_chain_matches_sosfilt(sos):
         sosfilt_iir,
         atol=1e-10
     )
+
 
 @pytest.mark.parametrize("freq", [2, 10, 30]) # passband, cutoff, stopband
 def test_sine_gain_matches_sosfreqz(freq):
@@ -90,6 +100,7 @@ def test_sine_gain_matches_sosfreqz(freq):
         atol=0.1
     )
 
+
 @pytest.mark.parametrize("sos", [LOWPASS, HIGHPASS])
 def test_chain_is_product_of_sections_time(sos):
     """Chain response equals the convolution of each biquad's time domain response."""
@@ -98,6 +109,7 @@ def test_chain_is_product_of_sections_time(sos):
     h_1 = impulse_response(sos[1:2], N)
     h = impulse_response(sos, N)
     np.testing.assert_allclose(h, np.convolve(h_0, h_1)[:N], atol=1e-10)
+
 
 @pytest.mark.parametrize("sos", [LOWPASS, HIGHPASS])
 def test_chain_is_product_of_sections_freq(sos):
@@ -110,6 +122,7 @@ def test_chain_is_product_of_sections_freq(sos):
         np.fft.rfft(h), 
         np.fft.rfft(h_0) * np.fft.rfft(h_1),
         atol=1e-10)
+
 
 if __name__ == "__main__":
     n = np.arange(5 * FS) # 5s

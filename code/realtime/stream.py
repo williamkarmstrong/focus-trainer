@@ -1,15 +1,11 @@
 import queue
 import sys
 import time
-
 from acquisition import AttysSource, ReplaySource
-
-
-def handle_sample(t, ch1, ch2):
-    """Called once per sample. Parsing and filtering go here."""
-
+from pipeline import Pipeline
 
 def main():
+    pipeline = Pipeline()
     source = ReplaySource(sys.argv[1]) if len(sys.argv) > 1 else AttysSource()
     source.start()
 
@@ -20,7 +16,7 @@ def main():
         while source.running or not source.samples.empty():
             try:
                 latest = source.samples.get(timeout=0.1)
-                handle_sample(*latest)
+                pipeline.handle_sample(*latest)
                 count += 1
             except queue.Empty:
                 pass

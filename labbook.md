@@ -60,8 +60,9 @@ SOS coefficients:
 ## Part 2: IIR Class, Unit Tests, Benchmarks
 
 ### Class design decisions
-- Biquad form used in the chain (DF-I / DF-II) and why:
-- Constructor order `(b0, b1, b2, a1, a2)`, a0 = 1 assumed because:
+- Biquad form used in the chain (DF-I / DF-II) and why: DF-II (`IIR2`). Two state variables (`w1`, `w2`) instead of four, so less work per sample. Same output as DF-I: max |IIR1 − IIR2| = 5.6e-17 over 100 samples (one unit in the last digit). DF-II's middle node `w` can get large (poles before zeros), but that only overflows in fixed point; float64 goes to ~1e308.
+- Constructor order `(b0, b1, b2, a1, a2)`, a0 = 1 assumed because: `butter`/`bessel` always return SOS rows with a0 = 1. a0 divides every coefficient, so ignoring a0 ≠ 1 moves the poles, not just the gain: HP section 1 written with a0 = 2 puts a pole at |z| = 3.41. Guard needed before the hand-designed notch goes in.
+- Tests: `code/iir/test_iir.py`, run with `env/bin/python -m pytest` from `code/iir/`. 19 passed.
 
 ### Test 1: Hand-worked impulse response
 Test biquad: b0, b1, b2 = 0.2, 0.3, 0.1; a1, a2 = -1.2, 0.5
@@ -74,39 +75,85 @@ Why these values:
 
 | n | Working | y(n) by hand | IIR1 | IIR2 |
 |---|---|---|---|---|
-| 0 | 0.2 * 1 | 0.2 | | |
-| 1 | 0.3 * 1 + 1.2 * 0.2 | 0.54 | | |
-| 2 | 0.1 * 1 + 1.2 * 0.54 - 0.5 * 0.2 | 0.648| | |
-| 3 | 1.2 * 0.648 - 0.5 * 0.54 | 0.5076 | | |
-| 4 | 1.2 * 0.5076 - 0.5 * 0.648| 0.28512| | |
+| 0 | 0.2 * 1 | 0.2 | 0.2 | 0.2 |
+| 1 | 0.3 * 1 + 1.2 * 0.2 | 0.54 | 0.54 | 0.54 |
+| 2 | 0.1 * 1 + 1.2 * 0.54 - 0.5 * 0.2 | 0.648| 0.648 | 0.648 |
+| 3 | 1.2 * 0.648 - 0.5 * 0.54 | 0.5076 | 0.5075999999999999 | 0.5075999999999999 |
+| 4 | 1.2 * 0.5076 - 0.5 * 0.648| 0.28512| 0.2851199999999999 | 0.28511999999999993 |
+
+- Pass: both match the hand values to `rtol=1e-12`. The last-digit differences are float64 rounding (eps ≈ 2.2e-16).
+- Input is the impulse [1, 0, 0, 0, 0], not the previous outputs: the feedback is internal (`y1`/`w1`).
 
 ### Test 2: Stability
+Pole check: `max |np.roots(row[3:])| < 1` per SOS row (not √a2, which is wrong for real poles, e.g. odd orders: `butter(3, ...)` has a real pole at 0.776 with a2 = 0).
+
 | Filter | Section | a2 | Pole radius r | Samples to 1% | Pass |
 |---|---|---|---|---|---|
-| | | | | | |
+| Lowpass 10 Hz | 0 | 0.626334 | 0.791413 | 20 (0.08 s) | ✅ |
+| Lowpass 10 Hz | 1 | 0.826201 | 0.908956 | 49 (0.20 s) | ✅ |
+| Highpass 0.1 Hz | 0 | 0.995367 | 0.997681 | 1984 (7.9 s) | ✅ |
+| Highpass 0.1 Hz | 1 | 0.998078 | 0.999039 | 4789 (19.2 s) | ✅ |
 
-- Negative control (r = ): output grew to after samples
+Samples to 1% = ln 0.01 / ln r. Worst pole is 0.001 from the unit circle.
+
+Decay check (behaviour, runs `IIRChain`): impulse, N = 30,000; max |h| in second half < 1% of max |h| in first half (n = 0 skipped: h(0) = b0 is the direct path, not the poles). Halves are longer than the gap between zero crossings (~1,000–1,400 samples), so each contains a peak. HP late/early = 1.1e-7.
+- 4,800 samples was not enough: r = 1.0 and r = 1.0001 versions of HP section 1 passed (late/early 0.25, 0.38). Window needs N ≳ 1/(1 − r).
+- Negative control (r = 1.1, a2 = 1.21): output grew to 2.9e82 after 2000 samples (late/early 3.0e41). Fails the decay check and the pole check, as it should. N = 2000 so it doesn't overflow to NaN (comparisons with NaN are always False).
 
 ### Test 3: Step → DC gain
+Expected = H(1) = Σb / (1 + a1 + a2), product over sections.
+
 | Filter | Expected | Measured | Samples run |
 |---|---|---|---|
-| | | | |
+| Lowpass 10 Hz | 1 | 0.999999999999999 (worst error over last quarter 1.0e-15) | 30,000 |
+| Highpass 0.1 Hz | 0 | −2.2e-13 (worst error over last quarter 2.5e-10) | 30,000 |
+
+- HP sections have b = [1, −2, 1] × gain: two zeros at z = 1, so H(1) = 0 exactly.
+- LP section DC gains are 0.0143 and 69.7 (SciPy puts the overall gain in section 0); only the product is 1.
+- Step response: LP overshoots to 1.110 (11%, complex poles ring), settles in ~50 samples. HP passes the edge (y(0) = 0.997), undershoots to −0.35, takes ~20,000 samples to reach 1e-9.
+- Tolerance 1e-9 absolute (rtol is useless when the target is 0).
 
 ### Test 4: Chain vs sosfilt
 | Filter | Max error | Input |
 |---|---|---|
-| | | |
+| Lowpass 10 Hz | 2.7e-15 | 5000 samples white noise, `default_rng(0)` |
+| Highpass 0.1 Hz | 3.8e-12 | same |
+
+- Tolerance `atol=1e-10` (noise crosses 0, so rtol alone fails there).
+- Mutation check: b1 ↔ b2 swapped gives error 0.085 (LP), 47,413 (HP), so caught. Sections in reverse order gives 2.9e-15 / 4.7e-12, not caught, correctly: H0·H1 = H1·H0 in floating point.
+- HP error ~1000× LP: rounding errors persist ~1/(1 − r) samples (11 for LP, ~1,040 for HP).
 
 ### Test 5: Sine gain vs sosfreqz
+Lowpass 10 Hz only (a 0.1 Hz HP test sine has a 10 s period and a ~20 s transient). 5 s sine, first 4 s skipped (transient to 1% takes ~48 samples; 1% left would be 0.086 dB), amplitude from RMS × √2 over the last 1 s (whole periods). `max()` was off by up to 0.07 dB at 10 Hz (25 samples per period, crest between samples).
+
 | f (Hz) | Expected (dB) | Measured (dB) | Error (dB) |
 |---|---|---|---|
-| | | | |
+| 2 (passband) | −0.0000 | −0.0000 | 9.6e-15 |
+| 10 (cutoff) | −3.0103 | −3.0103 | −9.8e-15 |
+| 30 (stopband) | −39.6894 | −39.6894 | 1.1e-13 |
+
+Spec tolerance ±0.1 dB (`atol=0.1`). Rule of thumb n·20·log10(f/fc) predicts −38.2 dB at 30 Hz; bilinear transform gives slightly more.
+
+### Test 6: Chain = product of sections
+Impulse through section 0 alone (h0), section 1 alone (h1), and the chain (h), N = 2^15.
+
+| Check | LP max error | HP max error |
+|---|---|---|
+| Time: h vs `convolve(h0, h1)[:N]` | 8.3e-17 | 5.9e-14 |
+| Frequency: `rfft(h)` vs `rfft(h0)·rfft(h1)` | 1.2e-15 | 2.2e-12 |
+
+- `[:N]` is exact for any N (causal: the first N outputs only use the first N samples). The FFT version needs the tail gone: HP error 0.35 at N = 512, 1.3e-7 at 2^14, 2.2e-12 at 2^15 (rounding floor).
+- Mutation check: a "parallel" chain (outputs added) passes a swap-order check but fails this one (error 10.7 LP).
+- Tolerance `atol=1e-10` for both.
 
 ### Experiment 5: Why SOS
-- Single tf `a` coefficients:
-- Max pole radius, tf vs SOS:
-- float32 vs float64:
-- Figure:
+Code: `code/analysis/sos_vs_tf.py` (run `../env/bin/python -m analysis.sos_vs_tf` from `code/`). Same 4th-order 0.1 Hz highpass stored as one transfer function (`b, a`) vs SOS; coefficients rounded to float32, arithmetic float64.
+- Single tf `a` coefficients: [1, −3.9934325, 5.98031905, −3.98034057, 0.99345402], close to (1 − z⁻¹)⁴ = [1, −4, 6, −4, 1] because all four poles are ~0.001 from z = 1. A(1) = Σa = 7.97377306974 − 7.97377306970 = 3.98e-11 (product of the pole distances to z = 1): 11 digits cancel.
+- Max pole radius, tf vs SOS: float64 0.999038678 vs 0.999038675.
+- float32 vs float64: tf 1.009409193 (unstable) vs SOS 0.999038681 (unchanged). float32 step near 4–8 is ~5e-7, bigger than A(1); a 4-pole cluster moves by ~δ^(1/4). SOS radius = √a2 from one coefficient, no cancellation.
+- Rounding to d decimals (max r, tf / SOS): 3: 1.0498 / 1.000000; 4: 1.0714 / 1.000000; 5: 1.0086 / 0.999040; 6: 1.0027 / 0.999039; 7: 0.99999999 / 0.999039; 8: 0.99999996 / 0.999039; 9: 1.00000002 / 0.999039. tf lands inside or outside by luck; even "stable" it isn't the designed filter.
+- Fixed point (Lecture 17, ×2^q): tf needs > 30 bits; SOS needs ~20 (at q = 14 HP section 0 rounds to 1 + a1 + a2 = 0, a pole exactly at z = 1).
+- Figure: `plots/sos_vs_tf.svg`, |h(n)| on a log axis over 20 s: SOS decays as designed, tf with float32 coefficients grows to ~1e18.
 
 ### Experiment 7: Benchmark
 Python version: ; CPU: ; runs × samples:

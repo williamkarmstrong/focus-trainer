@@ -3,17 +3,16 @@ import signal
 import sys
 import time
 from collections import deque
-
 import numpy as np
 import pyqtgraph as pg
 from pyqtgraph.Qt import QtCore
-
 from acquisition import FS, AttysSource, ReplaySource
+from pipeline import Pipeline
 
 WINDOW_SECONDS = 5
 
-
 def main():
+    pipeline = Pipeline()
     source = ReplaySource(sys.argv[1]) if len(sys.argv) > 1 else AttysSource()
 
     app = pg.mkQApp("Focus Trainer")
@@ -43,7 +42,7 @@ def main():
             except queue.Empty:
                 break
             buffers[0].append(ch1 * 1000)
-            buffers[1].append(ch2 * 1000)
+            buffers[1].append(pipeline.handle_sample(last_t, ch1, ch2))
             received = True
         if received:
             last_arrival = time.monotonic()
