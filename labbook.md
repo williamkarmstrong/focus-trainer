@@ -158,9 +158,31 @@ Code: `focus/analysis/sos_vs_tf.py` (run `env/bin/python -m focus.analysis.sos_v
 ### Experiment 7: Benchmark
 Python version: ; CPU: ; runs × samples:
 
+1. Float Optimisation
+DF-I: 1428 ± 52 ns/sample
+DF-II: 1403 ± 39 ns/sample
+DF-II optimised: 623 ± 17 ns/sample
+3.14.7 arm
+
+2. Slots optimisation
+DF-I: 1442 ± 43 ns/sample
+DF-II: 1392 ± 38 ns/sample
+DF-II optimised: 611 ± 28 ns/sample
+3.14.7 arm
+
+3. Local variables
+DF-I: 1442 ± 67 ns/sample
+DF-II: 1415 ± 49 ns/sample
+DF-II optimised: 610 ± 22 ns/sample
+3.14.7 arm
+
 | Implementation | ns/sample (mean ± sd) | Notes |
 |---|---|---|
-| | | |
+| DF-I (`IIR1`) | 1428 ± 52 | Baseline. Runs 2–3: 1442 ± 43, 1442 ± 67 |
+| DF-II (`IIR2`) | 1403 ± 39 | Within ± of DF-I. Runs 2–3: 1392 ± 38, 1415 ± 49 |
+| `OptimisedIIR2`: + float coefficients | 623 ± 17 | 2.3× faster than `IIR2` |
+| + `__slots__` | 611 ± 28 | Within ± of previous step |
+| + local `w1`, `w2` | 610 ± 22 | Within ± of previous step. Final version: 2.3× faster than `IIR2` (1415 / 610) |
 
 - Winner and why:
 
