@@ -193,26 +193,44 @@ DF-II optimised: 610 ± 22 ns/sample
 ## Part 3: Timing Check + Pipeline Optimisation
 
 ### Experiment 8: Callback timing
-Run: `r_plot` (GUI running) replaying `signal/eog1.tsv`, 2395 samples = 9.6 s, every sample processed. Time measured inside `Pipeline.handle_sample` with `perf_counter`. Analysis: `env/bin/python -m focus.analysis.timing`. Figure: `plots/timing_histogram.svg` (log–log histogram, budget line at 4000 µs).
+Run: `r_plot` (GUI running) replaying `signal/attys-test.tsv`, 75 897 samples = 303.6 s (5 min), every sample processed, no timestamp gaps. Time measured inside `Pipeline.handle_sample` with `perf_counter`. Analysis: `env/bin/python -m focus.analysis.timing`. Figure: `plots/timing_histogram.svg` (log–log histogram, budget line at 4000 µs).
 
-| Metric | Value | % of 4000µs budget |
-|---|---|---|
-| Mean (µs) | 3.00 | 0.075 % |
-| 99th percentile (µs) | 15.34 | 0.383 % |
-| Max (µs) | 35.33 | 0.883 % |
+| Metric | 5 min run (`attys-test.tsv`) | % of 4000µs budget | 9.6 s run (`eog1.tsv`) |
+|---|---|---|---|
+| Mean (µs) | 3.58 | 0.089 % | 3.00 |
+| 99th percentile (µs) | 15.96 | 0.399 % | 15.34 |
+| Max (µs) | 80.83 | 2.02 % | 35.33 |
+| Samples over budget | 0 of 75 897 | | 0 of 2395 |
 
-- Max varies between runs: an earlier run on the same file, with the computer busy, gave mean 4.86, 99th percentile 21.6, max 1634 µs (41 % of budget). The max reflects OS scheduling / garbage collection / the replay thread, not our code, so the 99th percentile is the measure of our code and the max is the worst case seen. No sample exceeded the budget in either run.
-- In the app, the mean (3.0 µs) is ~5× the isolated benchmark (0.61 µs, Experiment 7): the GUI and replay thread share the CPU and caches.
+- Mean and 99th percentile agree between the short and long runs; the max grows with run length (more chances for an interruption).
+- Max varies between runs: an earlier run on `eog1.tsv`, with the computer busy, gave mean 4.86, 99th percentile 21.6, max 1634 µs (41 % of budget). The max reflects OS scheduling / garbage collection / the replay thread, not our code, so the 99th percentile is the measure of our code and the max is the worst case seen. No sample exceeded the budget in either run.
+- In the app, the mean (3.0–3.6 µs) is ~5–6× the isolated benchmark (0.61 µs, Experiment 7): the GUI and replay thread share the CPU and caches.
 - Recording timestamps can't measure fs: attys-scope writes sample number ÷ 250, so every step is exactly 0.004 s. fs must be measured live in the program (`stream.py`).
 - `eog2.tsv`: 25.6 s timestamp jump within 3199 samples. Paused recording or dropout? Check.
 - Measured fs, replay (`stream.py signal/eog1.tsv`): 250.0 ± 0.1 Hz (n = 9 one-second windows), backlog 0 throughout. This shows the replay pacing and that the pipeline keeps up, not the hardware rate.
+- Measured fs, replay (`stream.py signal/attys-test.tsv`): every one-second window 249.8–250.2 Hz over the first 36 s, backlog 0 throughout. Screenshot: `plots/replay_fs.png`. Full-run summary line: 250.0 ± 0.9 Hz (n = 302 one-second windows), i.e. the pipeline kept up for the whole 5 min (vs 163.5 ± 1.8 Hz with `--slow`).
 - Measured fs, live Attys (~60 s): Hz ± Hz (n = )
-- Stress test (`--slow`): delay injected, warning fired? Screenshot:
+- Stress test (`stream.py signal/attys-test.tsv --slow`, `sleep(0.005)` inside the timed part of `handle_sample`): warning fired every 5 s as designed, 5.09–6.32 ms per sample vs the 4.0 ms budget (macOS rounds the 5 ms sleep up). Processing rate dropped to 161–165 Hz, so the backlog grew by ~87 samples/s (250 − 163): 87 → 2688 samples in 20 s, i.e. the output was 10.8 s behind real time (2688 × 4 ms) and still falling behind. Screenshot: `plots/stress_test_slow.png`. Full run summary: processed rate 163.5 ± 1.8 Hz (n = 143 one-second windows), so after 143 s about (250 − 163.5) × 143 ≈ 12 400 samples were queued, ≈ 49 s behind real time. The small sd shows the slowdown is steady, not occasional spikes: a sustained overload that the queue can't absorb.
 
 ### Pipeline optimisation
-| Change | Callback time before (µs) | After (µs) |
-|---|---|---|
-| | | |
+Run: `env/bin/python -m focus.analysis.pipeline_timing signal/attys-test.tsv` (75 897 samples, on screen, window 1000 × 600 as in `r_plot`, 180 timed frames).
+
+| Change | Before | After | Gain |
+|---|---|---|---|
+| 1. Filter class `IIR2` → `OptimisedIIR2` (`handle_sample`) | 1.52 µs/sample (99th pct 5.00) | 0.73 µs/sample (99th pct 2.71) | 2.1×, saves 0.2 ms of CPU per second |
+| 2. Redraw after every sample → every 30 ms (Qt timer, samples batched via the queue) | 250 redraws/s × 5.28 ms = 132 % of CPU time: can't keep up at all | 33 redraws/s × 5.28 ms = 18 % | 7.5× less drawing; the only change that decides whether the app works |
+| 3. Plot data `deque` → NumPy ring buffer | 65.0 µs/frame = 1.2 % of a redraw | not done | Not worth it: would save ≤ 1.2 % of frame time |
+| 4. Notch filter | | depends on Experiment 4 | One biquad ≈ 0.2 µs/sample, so decide on signal grounds, not speed |
+
+- Total cost = cost per run × runs per second. Row 1 saves 0.79 µs × 250/s = 0.2 ms/s; row 2 saves (250 − 33) × 5.28 ms ≈ 1150 ms/s. Optimise the biggest cost first.
+- A redraw (mean 5.28 ms, 99th pct 8.12 ms) takes longer than one sample interval (4 ms). That's fine because drawing is decoupled from sample arrival by the queue: during a slow frame ~1–2 samples wait and are processed next tick. The queue absorbs short spikes, but only if the average keeps up (18 % here). At 132 % the backlog would grow without limit, as in the `--slow` stress test.
+- Headless run (Qt offscreen, software rendering) gave 2.84 ms/frame; on screen is 1.9× slower, so the on-screen figure is the one reported.
+
+### Why checking fs is essential (DRAFT by Claude, rewrite in own words)
+The filter coefficients never see Hz, only the cutoff as a fraction of fs. The lowpass is designed for f_c/fs = 10/250 = 0.04, so if the real sampling rate were 163 Hz the same coefficients would cut off at 0.04 × 163 = 6.5 Hz, and the 0.1 Hz highpass would move to 0.065 Hz. The detector has the same dependency: closure duration is counted in samples and converted with 1/fs, so a wrong fs scales every measured duration by fs_true/250, and duration is the feature that triggers the alarm. Dropped samples are worse than a constant offset, because the time base is broken only in places: `eog2.tsv` jumps by 25.6 s within 3199 samples, and the timestamps alone can't reveal a slowdown, since attys-scope writes them as sample number ÷ 250. Finally, a pipeline that is slower than the sampling interval doesn't fail visibly: it falls behind. With a 5 ms delay per sample (`--slow`) the program processed 163.5 ± 1.8 Hz against 250 Hz arriving, so after 143 s the output was ≈ 49 s behind real time, which makes a drowsiness alarm useless. Hence the runtime check: every sample's processing time is compared with 1/fs and a rate-limited warning is printed, and the processed rate and queue backlog are measured every second (250.0 ± 0.9 Hz, backlog 0 over 5 min in normal operation).
+
+- Note: a slow *program* delays the output but doesn't change the filter's frequencies, because the samples are still 250 Hz apart in the data. Cutoffs only shift if the *hardware* rate differs from the design fs. Keep the two effects separate in the report.
+- Writing Rules say no screenshots in the report: give the `--slow` result as a short terminal excerpt or a small table, not `plots/stress_test_slow.png`.
 
 ### Replay mode
 - Command:
