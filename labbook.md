@@ -10,10 +10,29 @@
 | | | | | | |
 
 ### Experiment 1: Raw spectrum
-- 95% of blink power below: Hz
-- 50Hz amplitude: µV
-- Drift over 60s: µV
-- Figure:
+Code: `focus/analysis/drift.py` (run `env/bin/python -m focus.analysis.drift` from the project folder). Recording: `signal/attys-test.tsv` (303.6 s). Power per bin ∝ amplitude² from `spectrum()` (mean removed); fractions are of the total power. Bands are lo < f ≤ hi.
+
+| Quantity | Value |
+|---|---|
+| Δf, `eog1` vs `attys-test` | 0.104 Hz vs 0.0033 Hz |
+| Power below 0.1 Hz (drift) | 65.2% |
+| Power 45–55 Hz (mains) | 26.1% |
+| 95% of all power below | 50.15 Hz (mains dominates, not useful) |
+| 95% of eye movement power (0.1–45 Hz) below | **3.23 Hz** |
+| 10 Hz lowpass at 3.1 Hz / 50 Hz | −0.00036 dB / −60.8 dB (ratio 0.000914) |
+| Mains peak, raw → after 10 Hz lowpass | 137.6 µV at 50.14 Hz → 0.13 µV |
+| 20 Hz lowpass at 3.1 Hz / 50 Hz, mains left | −1.2e-06 dB / −36.1 dB, 2.15 µV |
+
+- Why `attys-test`, not `eog1`: `eog1` lasts 9.6 s, so its bins are 0.104 Hz apart and any drift slower than ~0.05 Hz falls into the DC bin, which is removed with the mean. `attys-test` puts 30 bins below 0.1 Hz.
+- 95% band starts at the highpass cutoff (0.1 Hz) because everything above it reaches the lowpass. Starting at 1.5 Hz instead gives 8.8 Hz: 0.1–1.5 Hz holds 6.8× the power of 1.5–9 Hz, and closures (a 2 s pulse keeps most of its energy below 1/T = 0.5 Hz) sit there.
+- 95% of all power (50.15 Hz) is pushed up by mains, so drift and mains are left out to describe the eye movement.
+- Mains is not exactly 50.000 Hz: the single bin at 50.000 Hz is 0.76 µV; the five largest bins are all at 50.13–50.15 Hz.
+- Lowpass at 10 Hz: 95% edge (3.2 Hz) is far below the −3 dB point, so blinks lose 0.00036 dB. A cutoff at 3.1 Hz would leave 71% amplitude at the blink edge.
+- 10 vs 20 Hz: no difference for blinks (~0.0004 dB at 3.1 Hz); 10 Hz gives ~17× more mains reduction (0.13 vs 2.15 µV) and removes more muscle noise. Cost of a lower cutoff: more group delay (Experiment 3).
+- Notch: mains carries 26% of the raw power, so it must be attenuated; the 10 Hz lowpass already gives −60.8 dB at 50 Hz (0.13 µV left vs blinks of hundreds of µV), so a separate notch is redundant.
+- Measured −60.8 dB beats the analogue rule of thumb 4·20·log10(50/10) ≈ 56 dB because `butter` uses the bilinear transform, which compresses the frequency axis towards Nyquist.
+- Drift over 60 s in µV: not measured yet (only the power fraction).
+- Figure: `plots/eog1_time.svg`, `plots/eog1_spectrum.svg` are from `eog1`, not `attys-test`.
 
 ### Experiment 2: Highpass cutoff vs closure duration
 Theory: τ = 1/(2π·f_c)
