@@ -1,6 +1,6 @@
 import numpy as np
 from focus.iir.design import FS
-from focus.realtime.driver import DriverMonitor
+from focus.realtime.detector import DriverMonitor
 
 STRAIGHT = np.array([-6.7, 0.0, 0.0])
 

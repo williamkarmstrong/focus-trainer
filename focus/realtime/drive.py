@@ -6,26 +6,36 @@ Driver monitor with live plots and an alarm. Run with python -m focus.realtime.d
     --test                  guided eye-closure and head-nod test, scored at the end
     --report FILE.tsv       list the alarms in a recording, without a window
     --mute                  no sound
+    --sound-check           play the cue tone and the alarm, then exit
 """
+import math
 import os
 import queue
+import shutil
 import signal
+import struct
+import subprocess
 import sys
+import tempfile
 import threading
 import time
+import wave
 from collections import deque
 
 import numpy as np
 import pyqtgraph as pg
 from pyqtgraph.Qt import QtCore, QtWidgets
 
-from focus.realtime import alert
 from focus.realtime.acquisition import FS, AttysSource, ReplaySource
-from focus.realtime.driver import ALARMS, TILT_ON_DEG, DriverMonitor
-from focus.realtime.monitor import clock
+from focus.realtime.detector import ALARMS, TILT_ON_DEG, DriverMonitor
+from focus.realtime.pipeline import RATE_LIMIT
 
 SHOW_S = 10
 OUT_DIR = os.path.expanduser("~/Documents")
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ALARM_FILE = os.path.join(ROOT, "alert.mp3")
+ALARM_S = 11            # length of alert.mp3, after which it is played again
+CUE_FILE = os.path.join(tempfile.gettempdir(), "focus_cue.wav")
 COLOURS = {"ALERT": "#1b7f3b", "SETTLING": "#555555", "CALIBRATING": "#1d5fa8",
            "NO DATA": "#8a6100", **{name: "#b3261e" for name in ALARMS}}
 ADVICE = {"SETTLING": "Sit still", "CALIBRATING": "Head straight, look ahead, blink normally",
@@ -33,6 +43,45 @@ ADVICE = {"SETTLING": "Sit still", "CALIBRATING": "Head straight, look ahead, bl
           "EYES CLOSED": "Open your eyes and blink", "LOOKING DOWN": "Eyes on the road",
           "HEAD NOT STRAIGHT": "Lift your head"}
 FIRST_TRIAL_S = 20
+
+
+def play(path):
+    """Starts a sound without waiting, so sampling carries on."""
+    for player in ("pw-play", "paplay"):
+        if shutil.which(player):
+            return subprocess.Popen([player, path], stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.DEVNULL)
+    print("\a", end="", flush=True)
+    return None
+
+
+def play_alarm():
+    if not os.path.exists(ALARM_FILE):
+        print(f"\aMissing sound file: {ALARM_FILE}", flush=True)
+        return None
+    return play(ALARM_FILE)
+
+
+def play_cue():
+    """One short high tone, marking the start or end of a test trial."""
+    rate = 44100
+    with wave.open(CUE_FILE, "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(rate)
+        f.writeframes(b"".join(
+            struct.pack("<h", int(12000 * math.sin(2 * math.pi * 1320 * i / rate)))
+            for i in range(int(rate * 0.15))))
+    return play(CUE_FILE)
+
+
+def hush(process):
+    if process is not None:
+        process.terminate()
+
+
+def clock(t):
+    return f"{int(t) // 60}:{int(t) % 60:02d}"
 
 
 def trials():
@@ -88,6 +137,13 @@ def report(path, score=False):
 
 def main():
     flags = set(sys.argv[1:])
+    if "--sound-check" in flags:
+        play_cue()
+        time.sleep(0.5)
+        alarm = play_alarm()
+        if alarm is not None:
+            alarm.wait()
+        return
     files = [a for a in sys.argv[1:] if not a.startswith("--")]
     if "--report" in flags:
         return report(files[0], "--test" in flags)
@@ -125,9 +181,12 @@ def main():
     first, now_t, sounded_at, cue_key, rate_count = None, 0.0, -1e9, None, 0
     last_arrival = rate_from = time.monotonic()
     rate = 0.0
+    alarm = None
+    last_warning = float("-inf")     # the first slow sample always warns
 
     def update():
         nonlocal first, now_t, sounded_at, cue_key, rate_count, last_arrival, rate_from, rate
+        nonlocal alarm, last_warning
         received = False
         while True:
             try:
@@ -138,7 +197,13 @@ def main():
             first = t if first is None else first
             now_t = t - first
             out.write(f"{t:.6f}\t{ax:.6e}\t{ay:.6e}\t{az:.6e}\t0\t0\t0\t{ch1:.9e}\t{ch2:.9e}\n")
+            start = time.perf_counter()
             monitor.update(t, ch1, (ax, ay, az))
+            took = time.perf_counter() - start
+            if took > 1 / FS and start - last_warning > RATE_LIMIT:
+                print(f"Warning: sample took {took * 1000:.2f} ms, budget {1000 / FS:.1f} ms",
+                      flush=True)
+                last_warning = start
             buffers[0].append(ch1 * 1000)
             buffers[1].append(monitor.y)
             buffers[2].append(monitor.tilt or 0)
@@ -154,12 +219,12 @@ def main():
 
         state = "NO DATA" if clock_now - last_arrival > 1.5 else monitor.state
         if state in ALARMS:
-            if sound and clock_now - sounded_at > 11:      # alert.mp3 lasts about 11 s
-                alert.alert()
+            if sound and clock_now - sounded_at > ALARM_S:
+                alarm = play_alarm()
                 sounded_at = clock_now
         else:
-            alert.silence()
-            sounded_at = -1e9
+            hush(alarm)
+            alarm, sounded_at = None, -1e9
         tilt = "no motion data" if monitor.tilt is None else f"head tilt {monitor.tilt:.0f} deg"
         status.setText(f"{state}\n{ADVICE[state]}      {tilt}      {rate:.0f} Hz")
         status.setStyleSheet("font-size: 28px; font-weight: bold; padding: 14px; color: white;"
@@ -168,7 +233,7 @@ def main():
             text, key = instruction(now_t)
             prompt.setText(f"{clock(now_t)}   {text}")
             if key != cue_key and cue_key is not None and sound:
-                alert.cue()
+                play_cue()
             cue_key = key
 
     timer = QtCore.QTimer()
@@ -182,7 +247,7 @@ def main():
         app.exec()
     finally:
         timer.stop()
-        alert.stop()
+        hush(alarm)
         out.close()
         print(f"\nsaved {path}")
         if testing and now_t > FIRST_TRIAL_S:
