@@ -44,11 +44,34 @@ Theory: τ = 1/(2π·f_c)
 | 0.3 | | | | | |
 | 1 | | | | | |
 
+Step response of the implemented 4th-order highpass (`env/bin/python -m focus.analysis.highpass_step`, 5 Dec). No closure recordings yet, so this is the prediction from the real filter, not a measurement on EOG.
+
+| f_c (Hz) | τ (s) | 1st order left at 1 s | 4th order halves (s) | Crosses zero (s) | Lowest | Settles to 1% (s) |
+|---|---|---|---|---|---|---|
+| 0.05 | 3.18 | 73% | 0.70 | 1.78 | −0.35 | 37.0 |
+| 0.1 | 1.59 | 53% | 0.35 | 0.89 | −0.35 | 18.5 |
+| 1 | 0.16 | 0% | 0.04 | 0.09 | −0.35 | 1.9 |
+
+- τ = 1/(2π·f_c) only describes a 1st-order highpass. The 4th order halves a step ~3× sooner and undershoots, so at 0.1 Hz a 1 s closure is already past zero: closures > ~0.9 s show as an onset pulse and an opposite offset pulse.
+- Fine for the detector (busy fraction of |y| > 100 µV in 5 s), which does not measure closure duration.
+- 0.05 Hz: poles twice as close to z = 1, settling 37.0 s vs 18.5 s (measured, exactly 2×).
+
 ### Experiment 3: Lowpass family
 | Filter | Order | f_c (Hz) | Overshoot (%) | Group delay at 1Hz (ms) | Duration error (%) |
 |---|---|---|---|---|---|
 | Butterworth | | | | | |
 | Bessel | | | | | |
+
+All 4th order, from `env/bin/python -m focus.analysis.lowpass` (5 Dec):
+
+| Filter | f_c (Hz) | Overshoot (%) | Group delay at 1 Hz (ms) | 50 Hz (dB) | Mains left (µV) |
+|---|---|---|---|---|---|
+| Butterworth (chosen) | 10 | 11.0 | 41.5 | −60.8 | 0.13 |
+| Butterworth | 20 | 11.4 | 20.4 | −36.1 | 2.15 |
+| Bessel (`norm="mag"`, −3 dB at 10 Hz) | 10 | 1.0 | 33.5 | −46.7 | 0.64 |
+
+- Both 10 Hz designs work for the detector; Butterworth kept for 14 dB more mains attenuation. 41.5 ms delay is small next to the 3 s `ALERT_AFTER_S`.
+- No closure trials, so duration error not measured.
 
 ### Experiment 4: 50Hz notch
 Theory: -3dB bandwidth ≈ (1 - r)·fs/π
@@ -205,6 +228,7 @@ DF-II optimised: 610 ± 22 ns/sample
 | + `__slots__` | 611 ± 28 | Within ± of previous step |
 | + local `w1`, `w2` | 610 ± 22 | Within ± of previous step. Final version: 2.3× faster than `IIR2` (1415 / 610) |
 
+- One multiply, from the same script (4 Dec): `numpy.float64 * float` 48 ns vs `float * float` 30 ns, so ~18 ns extra per operation. Includes the lambda call, so only the difference matters. 9 operations per section × 4 sections × 18 ns ≈ 0.65 µs, close to the 0.78 µs saved by float coefficients.
 - Winner and why:
 
 ---

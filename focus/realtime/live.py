@@ -22,6 +22,7 @@ from pyqtgraph.Qt import QtCore, QtWidgets
 from focus.realtime import alert, monitor
 from focus.realtime.acquisition import FS, AttysSource, ReplaySource
 from focus.realtime.detector import ACTIVE_UV, GAP_S, WINDOW_S, Detector
+from focus.realtime.pipeline import RATE_LIMIT
 
 SHOW_S = 10
 OUT_DIR = os.path.expanduser("~/Documents")
@@ -74,12 +75,13 @@ def main():
     first = None
     step = None
     beeped_at = -1e9
+    last_warning = float("-inf")  # first slow sample always warns
     last_arrival = time.monotonic()
     now_t = 0.0
     last_t = None
 
     def update():
-        nonlocal first, step, beeped_at, last_arrival, now_t, last_t, detector
+        nonlocal first, step, beeped_at, last_warning, last_arrival, now_t, last_t, detector
         received = False
         while True:
             try:
@@ -104,7 +106,13 @@ def main():
             first = t if first is None else first
             now_t = t - first
             out.write(f"{t:.6f}\t0\t0\t0\t0\t0\t0\t{ch1:.9e}\t{ch2:.9e}\n")
-            if detector.update(t, ch1):
+            start = time.perf_counter()
+            ring = detector.update(t, ch1)
+            took = time.perf_counter() - start
+            if took > 1 / FS and start - last_warning > RATE_LIMIT:
+                print(f"Warning: sample took {took * 1000:.2f} ms, budget {1000 / FS:.1f} ms", flush=True)
+                last_warning = start
+            if ring:
                 beeped_at = now_t
                 print(f"{monitor.clock(now_t)}  ALERT: {detector.reason}", flush=True)
                 if sound:

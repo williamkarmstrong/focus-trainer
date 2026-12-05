@@ -22,4 +22,9 @@ for name, cls in CLASSES:
         times.append(timeit.timeit(lambda: run(chain), number=1) / N * 1e9)
     print(f"{name}: {statistics.mean(times):.0f} ± {statistics.stdev(times):.0f} ns/sample")
 
+# One multiply: a coefficient straight from the SOS array (numpy.float64) vs a plain float
+for name, coeff in [("numpy.float64 * float", SOS[0, 0]), ("float * float", float(SOS[0, 0]))]:
+    ns = timeit.timeit(lambda: coeff * 0.5, number=1_000_000) * 1e3  # total s for 1e6 runs -> ns each
+    print(f"{name}: {ns:.0f} ns")
+
 print(platform.python_version(), platform.processor())
