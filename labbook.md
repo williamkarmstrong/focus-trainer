@@ -190,7 +190,7 @@ Impulse through section 0 alone (h0), section 1 alone (h1), and the chain (h), N
 
 ### Experiment 5: Why SOS
 Code: `focus/analysis/sos_vs_tf.py` (run `env/bin/python -m focus.analysis.sos_vs_tf` from the project folder). Same 4th-order 0.1 Hz highpass stored as one transfer function (`b, a`) vs SOS; coefficients rounded to float32, arithmetic float64.
-- Single tf `a` coefficients: [1, −3.9934325, 5.98031905, −3.98034057, 0.99345402], close to (1 − z⁻¹)⁴ = [1, −4, 6, −4, 1] because all four poles are ~0.001 from z = 1. A(1) = Σa = 7.97377306974 − 7.97377306970 = 3.98e-11 (product of the pole distances to z = 1): 11 digits cancel.
+- Single tf `a` coefficients: [1, −3.9934325, 5.98031905, −3.98034057, 0.99345402], close to (1 − z⁻¹)⁴ = [1, −4, 6, −4, 1] because all four poles are 0.0025 from z = 1 (2π·0.1/250 = 0.00251, measured 0.00251 for every pole; the closest is 0.001 inside the unit circle, r = 0.99904). A(1) = Σa = 7.97377306974 − 7.97377306970 = 3.98e-11 (product of the pole distances to z = 1: 0.00251⁴ = 3.97e-11): 11 digits cancel.
 - Max pole radius, tf vs SOS: float64 0.999038678 vs 0.999038675.
 - float32 vs float64: tf 1.009409193 (unstable) vs SOS 0.999038681 (unchanged). float32 step near 4–8 is ~5e-7, bigger than A(1); a 4-pole cluster moves by ~δ^(1/4). SOS radius = √a2 from one coefficient, no cancellation.
 - Rounding to d decimals (max r, tf / SOS): 3: 1.0498 / 1.000000; 4: 1.0714 / 1.000000; 5: 1.0086 / 0.999040; 6: 1.0027 / 0.999039; 7: 0.99999999 / 0.999039; 8: 0.99999996 / 0.999039; 9: 1.00000002 / 0.999039. tf lands inside or outside by luck; even "stable" it isn't the designed filter.
