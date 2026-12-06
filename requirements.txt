@@ -5,4 +5,3 @@ pyqtgraph
 PyQt6
 scipy
 pytest
-scipy

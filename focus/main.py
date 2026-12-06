@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # focus_trainer/
 PLOTS = os.path.join(ROOT, "plots")
 SIGNAL = os.path.join(ROOT, "signal")
-RECORDINGS = ["eog1", "eog2"]
+RECORDINGS = ["eog1", "attys-test"]
 EOG_COLUMN = 7  # attys-scope: ADC channel 1, in volts
 FS = 250
 

@@ -5,7 +5,7 @@ from scipy.signal import sosfreqz
 from focus.iir.design import FS, LOWPASS, HIGHPASS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SOS = np.vstack([LOWPASS, HIGHPASS])  # same order as pipeline.py and detector.py
+SOS = np.vstack([LOWPASS, HIGHPASS])
 
 np.set_printoptions(precision=9, suppress=True)
 print("SOS rows [b0, b1, b2, a0, a1, a2]:")
