@@ -1,6 +1,6 @@
 import numpy as np
 from scipy.signal import butter, sosfreqz
-from focus.main import load_signal, spectrum, FS
+from focus.analysis.raw_plots import load_signal, spectrum, FS
 from focus.iir.design import LOWPASS
 
 

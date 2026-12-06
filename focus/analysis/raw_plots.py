@@ -2,7 +2,7 @@ import os
 import numpy as np
 import matplotlib.pyplot as plt
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # focus_trainer/
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # focus_trainer/
 PLOTS = os.path.join(ROOT, "plots")
 SIGNAL = os.path.join(ROOT, "signal")
 RECORDINGS = ["eog1", "attys-test"]
